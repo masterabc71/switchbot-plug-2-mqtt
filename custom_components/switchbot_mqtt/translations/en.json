@@ -26,7 +26,7 @@
         "data_description": {
           "mac": "e.g. AA:BB:CC:11:22:33",
           "name": "Leave empty for “SwitchBot Plug” plus the last four MAC digits",
-          "device_id": "Leave empty to use the MAC without colons (topic switchlink/<ID>/…)"
+          "device_id": "Leave empty to use the MAC without colons (topic switchlink/[ID]/…)"
         }
       },
       "reconfigure": {

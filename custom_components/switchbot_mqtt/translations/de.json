@@ -26,7 +26,7 @@
         "data_description": {
           "mac": "z. B. AA:BB:CC:11:22:33",
           "name": "Leer lassen für „SwitchBot Plug“ und die letzten vier Stellen der MAC",
-          "device_id": "Leer lassen: MAC ohne Doppelpunkte (Thema switchlink/<ID>/…)"
+          "device_id": "Leer lassen: MAC ohne Doppelpunkte (Thema switchlink/[ID]/…)"
         }
       },
       "reconfigure": {
