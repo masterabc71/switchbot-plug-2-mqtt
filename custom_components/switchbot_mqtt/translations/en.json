@@ -1,0 +1,115 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add SwitchBot plug",
+        "description": "{count} plug(s) found via MQTT. Plugs announce themselves when connecting; if one is missing, unplug it briefly.",
+        "data": {
+          "plug": "Plug"
+        }
+      },
+      "confirm": {
+        "title": "SwitchBot Plug {mac}",
+        "description": "Name for plug {mac}. Setup queries the switch state once and does not switch anything.",
+        "data": {
+          "name": "Name"
+        }
+      },
+      "manual": {
+        "title": "Enter plug manually",
+        "description": "The plug must already be switched to your own MQTT broker.",
+        "data": {
+          "mac": "Bluetooth MAC of the plug",
+          "name": "Name",
+          "device_id": "Device ID in the MQTT topic"
+        },
+        "data_description": {
+          "mac": "e.g. AA:BB:CC:11:22:33",
+          "name": "Leave empty for “SwitchBot Plug” plus the last four MAC digits",
+          "device_id": "Leave empty to use the MAC without colons (topic switchlink/<ID>/…)"
+        }
+      },
+      "reconfigure": {
+        "title": "Change plug {mac}",
+        "data": {
+          "name": "Name",
+          "device_id": "Device ID in the MQTT topic"
+        }
+      }
+    },
+    "error": {
+      "invalid_mac": "Invalid MAC address",
+      "invalid_device_id": "Invalid device ID",
+      "mqtt_not_connected": "Home Assistant is not connected to the MQTT broker",
+      "no_reply": "The plug does not answer via MQTT. Is it plugged in and switched to your own broker?"
+    },
+    "abort": {
+      "already_configured": "This plug is already configured",
+      "mqtt_not_configured": "Set up the MQTT integration first",
+      "not_a_plug": "Not a SwitchBot plug message",
+      "already_in_progress": "This plug is already being set up",
+      "reconfigure_successful": "Saved"
+    },
+    "flow_title": "{name} ({mac})"
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling",
+        "data": {
+          "scan_interval": "Polling interval (seconds)"
+        },
+        "data_description": {
+          "scan_interval": "The plug only reports values on request. How often it tolerates this long-term is untested."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "power": {
+        "name": "Power"
+      },
+      "voltage": {
+        "name": "Voltage"
+      },
+      "current": {
+        "name": "Current"
+      },
+      "energy_today": {
+        "name": "Energy today"
+      },
+      "energy_yesterday": {
+        "name": "Energy yesterday"
+      }
+    },
+    "select": {
+      "power_on_behavior": {
+        "name": "After power loss",
+        "state": {
+          "on": "Turn on",
+          "off": "Stay off",
+          "restore": "Last state"
+        }
+      },
+      "led": {
+        "name": "LED",
+        "state": {
+          "switch_state": "On while switched on",
+          "off": "Always off"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "switch_failed": {
+      "message": "Switching failed: {error}"
+    },
+    "power_on_failed": {
+      "message": "Setting not saved: {error}"
+    },
+    "led_failed": {
+      "message": "LED setting not applied: {error}"
+    }
+  }
+}

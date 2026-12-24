@@ -1,0 +1,115 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SwitchBot Plug hinzufügen",
+        "description": "{count} Plug(s) über MQTT gefunden. Plugs melden sich beim Verbinden; fehlt einer, ihn kurz aus- und wieder einstecken.",
+        "data": {
+          "plug": "Plug"
+        }
+      },
+      "confirm": {
+        "title": "SwitchBot Plug {mac}",
+        "description": "Name für den Plug {mac}. Beim Einrichten wird einmal der Schaltzustand abgefragt, geschaltet wird nichts.",
+        "data": {
+          "name": "Name"
+        }
+      },
+      "manual": {
+        "title": "Plug von Hand eingeben",
+        "description": "Der Plug muss schon auf den eigenen MQTT-Server umgestellt sein.",
+        "data": {
+          "mac": "Bluetooth-MAC des Plugs",
+          "name": "Name",
+          "device_id": "Geräte-ID im MQTT-Thema"
+        },
+        "data_description": {
+          "mac": "z. B. AA:BB:CC:11:22:33",
+          "name": "Leer lassen für „SwitchBot Plug“ und die letzten vier Stellen der MAC",
+          "device_id": "Leer lassen: MAC ohne Doppelpunkte (Thema switchlink/<ID>/…)"
+        }
+      },
+      "reconfigure": {
+        "title": "Plug {mac} ändern",
+        "data": {
+          "name": "Name",
+          "device_id": "Geräte-ID im MQTT-Thema"
+        }
+      }
+    },
+    "error": {
+      "invalid_mac": "Ungültige MAC-Adresse",
+      "invalid_device_id": "Ungültige Geräte-ID",
+      "mqtt_not_connected": "Home Assistant ist nicht mit dem MQTT-Server verbunden",
+      "no_reply": "Der Plug antwortet nicht über MQTT. Ist er eingesteckt und auf den eigenen Server umgestellt?"
+    },
+    "abort": {
+      "already_configured": "Dieser Plug ist schon eingerichtet",
+      "mqtt_not_configured": "Zuerst die MQTT-Integration einrichten",
+      "not_a_plug": "Keine Meldung eines SwitchBot Plugs",
+      "already_in_progress": "Dieser Plug wird gerade schon eingerichtet",
+      "reconfigure_successful": "Gespeichert"
+    },
+    "flow_title": "{name} ({mac})"
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Abfrage",
+        "data": {
+          "scan_interval": "Abfrageintervall (Sekunden)"
+        },
+        "data_description": {
+          "scan_interval": "Der Plug sendet Messwerte nur auf Anfrage. Wie oft er das dauerhaft verträgt, ist nicht erprobt."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "power": {
+        "name": "Leistung"
+      },
+      "voltage": {
+        "name": "Spannung"
+      },
+      "current": {
+        "name": "Strom"
+      },
+      "energy_today": {
+        "name": "Verbrauch heute"
+      },
+      "energy_yesterday": {
+        "name": "Verbrauch gestern"
+      }
+    },
+    "select": {
+      "power_on_behavior": {
+        "name": "Nach Stromausfall",
+        "state": {
+          "on": "Einschalten",
+          "off": "Ausgeschaltet bleiben",
+          "restore": "Letzter Zustand"
+        }
+      },
+      "led": {
+        "name": "LED",
+        "state": {
+          "switch_state": "Leuchtet, wenn eingeschaltet",
+          "off": "Bleibt dunkel"
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "switch_failed": {
+      "message": "Schalten fehlgeschlagen: {error}"
+    },
+    "power_on_failed": {
+      "message": "Einstellung nicht gespeichert: {error}"
+    },
+    "led_failed": {
+      "message": "LED-Einstellung nicht übernommen: {error}"
+    }
+  }
+}

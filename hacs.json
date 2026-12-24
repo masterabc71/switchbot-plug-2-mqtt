@@ -1,0 +1,5 @@
+{
+  "name": "Switchbot Plug 2 MQTT",
+  "render_readme": true,
+  "homeassistant": "2026.10.0"
+}
