@@ -1,4 +1,4 @@
-"""Messwerte des Plugs."""
+"""Measurements of the plug."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -61,7 +61,7 @@ SENSORS = (
         value=lambda m: m.current,
     ),
     PlugSensorDescription(
-        # Faellt einmal am Tag auf 0 (Mitternacht UTC); total_increasing erkennt das als neuen Zyklus.
+        # Drops to 0 once a day (midnight UTC); total_increasing treats that as a new cycle.
         key="energy_today",
         translation_key="energy_today",
         device_class=SensorDeviceClass.ENERGY,

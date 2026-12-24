@@ -1,4 +1,4 @@
-"""Anfrage und Antwort ueber den MQTT-Zugang von Home Assistant."""
+"""Request and reply over Home Assistant's MQTT connection."""
 from __future__ import annotations
 
 import asyncio
@@ -40,14 +40,14 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class PlugError(Exception):
-    """Der Plug hat nicht oder mit einem Fehler geantwortet."""
+    """The plug did not answer or answered with an error."""
 
 
 class PlugClient:
-    """Schickt einem Plug Befehle und ordnet die Antworten ueber die laufende Nummer zu.
+    """Sends commands to one plug and matches replies by their sequence number.
 
-    Alle Antworten kommen auf demselben Thema an. Anfragen laufen deshalb nacheinander,
-    und eine Antwort zaehlt nur, wenn Nummer und MAC passen.
+    All replies arrive on the same topic, so requests run one after another,
+    and a reply only counts if both number and MAC match.
     """
 
     def __init__(self, hass: HomeAssistant, mac: str, device_id: str) -> None:
@@ -125,7 +125,7 @@ class PlugClient:
         return parse_measurement(await self.async_request(measurement_command(int(time.time()))))
 
     async def async_switch(self, on: bool) -> PlugState:
-        """Schaltet und wartet, bis der Plug den neuen Zustand meldet."""
+        """Switch and wait until the plug reports the new state."""
         await self.async_request(switch_command(on))
         deadline = time.monotonic() + SWITCH_CONFIRM_TIMEOUT
         while True:
@@ -140,7 +140,7 @@ class PlugClient:
         return parse_power_on(await self.async_request(CMD_POWER_ON_READ))
 
     async def async_set_power_on(self, option: str) -> str:
-        """Speichert das Wiedereinschaltverhalten im Plug und liest es zur Kontrolle zurueck."""
+        """Store the power-on behaviour in the plug and read it back to verify."""
         await self.async_request(power_on_command(option))
         current = await self.async_get_power_on()
         if current != option:
@@ -155,7 +155,7 @@ class PlugClient:
         return option
 
     async def async_set_led(self, option: str) -> str:
-        """Stellt das LED-Verhalten ein und liest es zur Kontrolle zurueck."""
+        """Set the LED behaviour and read it back to verify."""
         await self.async_request(led_command(option))
         current = await self.async_get_led()
         if current != option:

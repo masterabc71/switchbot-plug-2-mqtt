@@ -1,4 +1,4 @@
-"""Schalter des Plugs."""
+"""Switch of the plug."""
 from __future__ import annotations
 
 from typing import Any
@@ -25,7 +25,7 @@ async def async_setup_entry(
 
 class SwitchbotMqttSwitch(SwitchbotMqttEntity, SwitchEntity):
     _attr_device_class = SwitchDeviceClass.OUTLET
-    _attr_name = None  # heisst wie das Geraet
+    _attr_name = None  # named like the device
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "switch")

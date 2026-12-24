@@ -1,4 +1,4 @@
-"""Einstellungen im Plug: Wiedereinschaltverhalten und LED."""
+"""Settings stored in the plug: power-on behaviour and LED."""
 from __future__ import annotations
 
 from homeassistant.components.select import SelectEntity
@@ -46,7 +46,7 @@ class PowerOnSelect(SwitchbotMqttEntity, SelectEntity):
 
 
 class LedSelect(SwitchbotMqttEntity, SelectEntity):
-    """LED-Verhalten, wird im Plug gespeichert."""
+    """LED behaviour, stored in the plug."""
 
     _attr_translation_key = "led"
     _attr_entity_category = EntityCategory.CONFIG

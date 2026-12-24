@@ -1,4 +1,4 @@
-"""Einrichtung ueber die Oberflaeche: gefundene Plugs auswaehlen oder MAC eingeben."""
+"""Setup from the UI: pick a discovered plug or enter its MAC."""
 from __future__ import annotations
 
 import re
@@ -30,7 +30,7 @@ from .const import (
 )
 from .protocol import ProtocolError, format_mac, normalize_mac
 
-# Meldungen, die ein Plug beim Verbinden von selbst sendet, z. B.
+# Messages a plug sends on its own when it powers up, e.g.
 # $aws/rules/bi_wifi_data_report/switchlink/AABBCC112233/link_to_shadow
 DISCOVERY_TOPIC = re.compile(r"\$aws/rules/[^/]+/switchlink/([0-9A-Fa-f]{12})/[^/]+")
 _DEVICE_ID = re.compile(r"[\w.:-]{1,64}")
@@ -48,7 +48,7 @@ class SwitchbotMqttConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._mac: str | None = None
 
-    # ---- automatisch gefunden ----------------------------------------------------
+    # ---- discovered ----------------------------------------------------------------
     async def async_step_mqtt(self, discovery_info: MqttServiceInfo) -> ConfigFlowResult:
         m = DISCOVERY_TOPIC.fullmatch(discovery_info.topic)
         if not m:
@@ -75,9 +75,9 @@ class SwitchbotMqttConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    # ---- von Hand hinzugefuegt --------------------------------------------------
+    # ---- added manually ------------------------------------------------------------
     def _found_plugs(self) -> dict[str, str]:
-        """Plugs, die per MQTT gefunden, aber noch nicht eingerichtet sind."""
+        """Plugs discovered over MQTT that are not set up yet."""
         configured = self._async_current_ids(include_ignore=False)
         found: dict[str, str] = {}
         for flow in self._async_in_progress(include_uninitialized=True):
@@ -96,7 +96,7 @@ class SwitchbotMqttConfigFlow(ConfigFlow, domain=DOMAIN):
             if user_input[CONF_PLUG] == MANUAL:
                 return await self.async_step_manual()
             self._mac = user_input[CONF_PLUG]
-            # Das Suchergebnis zu diesem Plug ist noch offen; HA bricht es beim Anlegen selbst ab.
+            # The discovery flow for this plug is still open; HA aborts it when the entry is created.
             await self.async_set_unique_id(self._mac, raise_on_progress=False)
             self._abort_if_unique_id_configured()
             return await self.async_step_confirm()
@@ -134,7 +134,7 @@ class SwitchbotMqttConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(step_id="manual", data_schema=schema, errors=errors)
 
-    # ---- Name oder ID spaeter aendern -------------------------------------------
+    # ---- change name or ID later ---------------------------------------------------
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
@@ -161,7 +161,7 @@ class SwitchbotMqttConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    # ---- gemeinsam --------------------------------------------------------------
+    # ---- shared --------------------------------------------------------------------
     def _create(self, mac: str, device_id: str, name: str) -> ConfigFlowResult:
         return self.async_create_entry(
             title=name.strip() or default_name(mac),
@@ -169,7 +169,7 @@ class SwitchbotMqttConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def _async_test(self, mac: str, device_id: str) -> dict[str, str]:
-        """Fragt einmal den Schaltzustand ab. Schaltet nichts."""
+        """Read the switch state once. Does not switch anything."""
         if not await mqtt.async_wait_for_mqtt_client(self.hass):
             return {"base": "mqtt_not_connected"}
         client = PlugClient(self.hass, mac, device_id)

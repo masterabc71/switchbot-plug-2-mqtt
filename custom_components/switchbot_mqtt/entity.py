@@ -1,4 +1,4 @@
-"""Gemeinsame Basis fuer Schalter und Sensoren."""
+"""Common base for all entities of a plug."""
 from __future__ import annotations
 
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo

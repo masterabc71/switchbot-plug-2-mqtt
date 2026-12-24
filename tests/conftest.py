@@ -1,4 +1,4 @@
-"""Simulierter Plug hinter einem gefaelschten MQTT-Zugang."""
+"""Simulated plug behind a fake MQTT connection."""
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -15,19 +15,19 @@ def auto_enable_custom_integrations(enable_custom_integrations):
 
 
 class FakePlug:
-    """Antwortet wie Firmware 0.8: gleiche Nummer, MAC, Antwortbytes in Hex."""
+    """Answers like firmware 0.8: same number, MAC, reply bytes in hex."""
 
     def __init__(self, hass):
         self.hass = hass
-        self.on = {}  # MAC -> eingeschaltet
-        self.stumm = False  # True: antwortet nicht
+        self.on = {}  # MAC -> switched on
+        self.silent = False  # True: does not answer
         self.callbacks = {}
         self.published = []
-        self.power_on = {}  # MAC -> Wert, Vorgabe 02
-        self.ignoriert_power_on = False
-        self.power_on_stumm = False
-        self.led = {}  # MAC -> LED-Wert, Vorgabe 01
-        self.ignoriert_led = False
+        self.power_on = {}  # MAC -> value, default 02
+        self.ignores_power_on = False
+        self.power_on_silent = False
+        self.led = {}  # MAC -> LED value, default 01
+        self.ignores_led = False
 
     @property
     def is_on(self):
@@ -41,10 +41,10 @@ class FakePlug:
     async def publish(self, hass, topic, payload, qos=0, retain=False):
         assert not retain and qos == 0
         self.published.append((topic, payload))
-        # Anfrage zerlegen: "BCD FF0100xxx <nr><mac><len><befehl>"
+        # split the request: "BCD FF0100xxx <nr><mac><len><command>"
         rest = payload.split(" ", 2)[2]
         nr, mac, cmd = rest[:2], rest[2:14], rest[16:]
-        if self.stumm or (self.power_on_stumm and cmd.startswith("570f7010")):
+        if self.silent or (self.power_on_silent and cmd.startswith("570f7010")):
             return
         if cmd.startswith("570f700101"):
             self.on[mac], d = True, bytes([1])
@@ -56,20 +56,20 @@ class FakePlug:
             d = bytes([1]) + (60000 * 2).to_bytes(3, "big") + (30000).to_bytes(3, "big") + bytes(2) \
                 + (2301).to_bytes(2, "big") + (250).to_bytes(2, "big") + (575).to_bytes(2, "big")
         elif cmd.startswith("570f7002"):
-            if not self.ignoriert_led:
+            if not self.ignores_led:
                 self.led[mac] = int(cmd[8:10], 16)
             d = bytes([1])
         elif cmd == "570f7102":
-            # wie am echten Plug: nach Schreiben von 02 meldet er 00
+            # like the real plug: after writing 02 it reports 00
             v = self.led.get(mac, 1)
             d = bytes([1, {1: 1, 2: 0}.get(v, v)])
         elif cmd.startswith("570f7010"):
-            if cmd[8:10] != "ff" and not self.ignoriert_power_on:
+            if cmd[8:10] != "ff" and not self.ignores_power_on:
                 self.power_on[mac] = int(cmd[8:10], 16)
             d = bytes([1, self.power_on.get(mac, 2)])
         else:
             d = bytes([5])
-        # zuerst eine fremde Antwort (andere Nummer), dann die echte
+        # first an unrelated reply (other number), then the real one
         other = f"{(int(nr, 16) + 7) & 0xff:02x}"
         reply_topic = topic.replace("app_to_link", "link_to_app")
         for n in (other, nr):

@@ -35,7 +35,7 @@ def discovery(mac, rule="bi_wifi_data_report", leaf="link_to_shadow"):
                            qos=0, retain=False, subscribed_topic="$aws/rules/+/switchlink/+/+", timestamp=0)
 
 
-async def test_sensoren_und_schalter(hass, plug):
+async def test_sensors_and_switch(hass, plug):
     entry = await setup(hass, entry_for("AABBCC112233", "Plug 1"))
     assert hass.states.get("switch.plug_1").state == STATE_OFF
     assert hass.states.get("sensor.plug_1_power").state == "57.5"
@@ -50,14 +50,14 @@ async def test_sensoren_und_schalter(hass, plug):
     await hass.services.async_call("switch", "turn_off", {"entity_id": "switch.plug_1"}, blocking=True)
     assert not plug.is_on and hass.states.get("switch.plug_1").state == STATE_OFF
 
-    plug.stumm = True
+    plug.silent = True
     for _ in range(40):
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
         await hass.async_block_till_done(wait_background_tasks=True)
         if hass.states.get("sensor.plug_1_power").state == STATE_UNAVAILABLE:
             break
     assert hass.states.get("sensor.plug_1_power").state == STATE_UNAVAILABLE
-    plug.stumm = False
+    plug.silent = False
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=3))
     await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get("sensor.plug_1_power").state == "57.5"
@@ -66,7 +66,7 @@ async def test_sensoren_und_schalter(hass, plug):
     assert plug.callbacks == {}
 
 
-async def test_mehrere_plugs_getrennt(hass, plug):
+async def test_several_plugs_separate(hass, plug):
     await setup(hass, entry_for("AABBCC112233", "Plug 1"))
     await setup(hass, entry_for(MAC2, "Plug 2"))
     await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.plug_2"}, blocking=True)
@@ -76,13 +76,13 @@ async def test_mehrere_plugs_getrennt(hass, plug):
     assert len(plug.callbacks) == 2
 
 
-async def test_gefunden_und_benannt(hass, plug):
+async def test_discovered_and_named(hass, plug):
     MockConfigEntry(domain="mqtt").add_to_hass(hass)
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_MQTT},
                                                   data=discovery("AABBCC112233"))
     assert r["type"] is FlowResultType.FORM and r["step_id"] == "confirm"
     assert r["description_placeholders"] == {"mac": "AA:BB:CC:11:22:33"}
-    # weitere Meldung desselben Plugs startet keinen zweiten Eintrag
+    # another message from the same plug does not start a second flow
     r2 = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_MQTT},
                                                    data=discovery("AABBCC112233", "bi_wifi_activate_iot_cert_v1", "link_to_verify"))
     assert r2["type"] is FlowResultType.ABORT and r2["reason"] == "already_in_progress"
@@ -90,14 +90,14 @@ async def test_gefunden_und_benannt(hass, plug):
     assert r["type"] is FlowResultType.CREATE_ENTRY and r["title"] == "Waschmaschine"
     await hass.async_block_till_done()
     assert hass.states.get("switch.waschmaschine").state == STATE_OFF
-    assert not any("570f7001" in p for _, p in plug.published)  # beim Einrichten nicht geschaltet
-    # schon eingerichtet -> neue Meldungen werden ignoriert
+    assert not any("570f7001" in p for _, p in plug.published)  # not switched during setup
+    # already set up -> new messages are ignored
     r3 = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_MQTT},
                                                    data=discovery("AABBCC112233"))
     assert r3["reason"] == "already_configured"
 
 
-async def test_keine_plug_meldung(hass, plug):
+async def test_not_a_plug_message(hass, plug):
     r = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_MQTT},
         data=MqttServiceInfo(topic="$aws/rules/x/switchlink/kaputt/y", payload=b"", qos=0, retain=False,
@@ -105,57 +105,57 @@ async def test_keine_plug_meldung(hass, plug):
     assert r["reason"] == "not_a_plug"
 
 
-async def test_auswahl_der_gefundenen(hass, plug):
+async def test_pick_from_discovered(hass, plug):
     MockConfigEntry(domain="mqtt").add_to_hass(hass)
     for mac in ("AABBCC112233", MAC2):
         await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_MQTT}, data=discovery(mac))
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
     assert r["step_id"] == "user"
-    auswahl = r["data_schema"].schema["plug"].container
-    assert set(auswahl) == {"AABBCC112233", MAC2, "manual"}
+    choices = r["data_schema"].schema["plug"].container
+    assert set(choices) == {"AABBCC112233", MAC2, "manual"}
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"plug": MAC2})
     assert r["step_id"] == "confirm"
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"name": "Plug Keller"})
     assert r["type"] is FlowResultType.CREATE_ENTRY and r["data"]["mac"] == "AA:BB:CC:44:55:66"
     await hass.async_block_till_done()
-    # Suchergebnis fuer MAC2 ist weg, das fuer Plug 1 bleibt
-    offen = {f["context"]["unique_id"] for f in hass.config_entries.flow.async_progress_by_handler(DOMAIN)}
-    assert offen == {"AABBCC112233"}
+    # the discovery flow for MAC2 is gone, the one for plug 1 remains
+    pending = {f["context"]["unique_id"] for f in hass.config_entries.flow.async_progress_by_handler(DOMAIN)}
+    assert pending == {"AABBCC112233"}
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
     assert set(r["data_schema"].schema["plug"].container) == {"AABBCC112233", "manual"}
 
 
-async def test_von_hand(hass, plug):
+async def test_manual(hass, plug):
     MockConfigEntry(domain="mqtt").add_to_hass(hass)
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
-    assert r["step_id"] == "manual"  # nichts gefunden
+    assert r["step_id"] == "manual"  # nothing discovered
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"mac": "zz"})
     assert r["errors"] == {"mac": "invalid_mac"}
-    plug.stumm = True
+    plug.silent = True
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"mac": "aa:bb:cc:11:22:33"})
     assert r["errors"] == {"base": "no_reply"}
-    plug.stumm = False
+    plug.silent = False
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"mac": "aa:bb:cc:11:22:33", "name": ""})
     assert r["type"] is FlowResultType.CREATE_ENTRY and r["title"] == "SwitchBot Plug 2233"
 
 
-async def test_ohne_mqtt_abbruch(hass, plug):
+async def test_abort_without_mqtt(hass, plug):
     r = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
     assert r["type"] is FlowResultType.ABORT and r["reason"] == "mqtt_not_configured"
 
 
-async def test_umbenennen(hass, plug):
+async def test_rename(hass, plug):
     entry = await setup(hass, entry_for("AABBCC112233", "Plug 1"))
     r = await entry.start_reconfigure_flow(hass)
-    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"name": "Kaffeemaschine", "device_id": "AABBCC112233"})
+    r = await hass.config_entries.flow.async_configure(r["flow_id"], {"name": "Coffee machine", "device_id": "AABBCC112233"})
     assert r["reason"] == "reconfigure_successful"
     await hass.async_block_till_done()
-    assert entry.title == "Kaffeemaschine"
+    assert entry.title == "Coffee machine"
     dev = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, "AABBCC112233"), entry.entry_id)
-    assert dev.name == "Kaffeemaschine"
+    assert dev.name == "Coffee machine"
 
 
-async def test_deaktivieren_und_loeschen(hass, plug):
+async def test_disable_and_remove(hass, plug):
     entry = await setup(hass, entry_for("AABBCC112233", "Plug 1"))
     await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
     await hass.async_block_till_done()
@@ -172,22 +172,22 @@ async def test_deaktivieren_und_loeschen(hass, plug):
 
 
 
-async def test_nach_stromausfall(hass, plug):
+async def test_power_on_behaviour(hass, plug):
     await setup(hass, entry_for("AABBCC112233", "Plug 1"))
     e = "select.plug_1_after_power_loss"
-    assert hass.states.get(e).state == "restore"  # Vorgabe der Firmware
+    assert hass.states.get(e).state == "restore"  # firmware default
     assert hass.states.get(e).attributes["options"] == ["on", "off", "restore"]
     await hass.services.async_call("select", "select_option", {"entity_id": e, "option": "off"}, blocking=True)
     assert hass.states.get(e).state == "off" and plug.power_on["AABBCC112233"] == 1
     assert any(p.endswith("0c570f701001ff") for _, p in plug.published)
-    # Plug speichert nicht -> Fehler, Anzeige bleibt beim tatsaechlichen Wert
-    plug.ignoriert_power_on = True
+    # plug does not store it -> error, the actual value stays shown
+    plug.ignores_power_on = True
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call("select", "select_option", {"entity_id": e, "option": "on"}, blocking=True)
     assert hass.states.get(e).state == "off"
 
 
-async def test_einstellungen(hass, plug):
+async def test_options(hass, plug):
     entry = await setup(hass, entry_for("AABBCC112233", "Plug 1"))
     r = await hass.config_entries.options.async_init(entry.entry_id)
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"scan_interval": 60})
@@ -196,49 +196,49 @@ async def test_einstellungen(hass, plug):
     assert entry.runtime_data.update_interval == timedelta(seconds=60)
 
 
-async def test_einstellung_nicht_lesbar(hass, plug):
-    plug.power_on_stumm = True
+async def test_setting_not_readable(hass, plug):
+    plug.power_on_silent = True
     await setup(hass, entry_for("AABBCC112233", "Plug 1"))
     assert hass.states.get("select.plug_1_after_power_loss").state == "unknown"
-    assert hass.states.get("sensor.plug_1_power").state == "57.5"  # Rest laeuft normal
+    assert hass.states.get("sensor.plug_1_power").state == "57.5"  # everything else works
     n = sum("570f7010ffff" in p for _, p in plug.published)
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
     await hass.async_block_till_done(wait_background_tasks=True)
-    assert sum("570f7010ffff" in p for _, p in plug.published) == n  # kein neuer Versuch vor 10 Minuten
+    assert sum("570f7010ffff" in p for _, p in plug.published) == n  # no new attempt within 10 minutes
 
 
 async def test_led(hass, plug):
     await setup(hass, entry_for("AABBCC112233", "Plug 1"))
     e = "select.plug_1_led"
-    assert hass.states.get(e).state == "switch_state"  # aus dem Plug gelesen
+    assert hass.states.get(e).state == "switch_state"  # read from the plug
     assert hass.states.get(e).attributes["options"] == ["switch_state", "off"]
-    assert not any("570f70020" in p for _, p in plug.published)  # beim Start nur gelesen
+    assert not any("570f70020" in p for _, p in plug.published)  # only read at start-up
     await hass.services.async_call("select", "select_option", {"entity_id": e, "option": "off"}, blocking=True)
     assert hass.states.get(e).state == "off" and plug.led["AABBCC112233"] == 2
     assert any(p.endswith("0a570f700202") for _, p in plug.published)
     await hass.services.async_call("select", "select_option", {"entity_id": e, "option": "switch_state"}, blocking=True)
     assert hass.states.get(e).state == "switch_state" and plug.led["AABBCC112233"] == 1
-    # Plug speichert nicht -> Fehler, Anzeige zeigt den tatsaechlichen Wert
-    plug.ignoriert_led = True
+    # plug does not store it -> error, the actual value is shown
+    plug.ignores_led = True
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call("select", "select_option", {"entity_id": e, "option": "off"}, blocking=True)
     assert hass.states.get(e).state == "switch_state"
 
 
-async def test_led_anzeige_nach_fehler(hass, plug):
-    """Meldet der Plug nach dem Schreiben etwas Unerwartetes, zeigt die Auswahl den gelesenen Wert."""
+async def test_led_shown_after_error(hass, plug):
+    """If the plug reports something unexpected after a write, the select shows the value read."""
     plug.led["AABBCC112233"] = 7
     await setup(hass, entry_for("AABBCC112233", "Plug 1"))
     e = "select.plug_1_led"
-    plug.ignoriert_led = True
+    plug.ignores_led = True
     plug.led["AABBCC112233"] = 2
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call("select", "select_option", {"entity_id": e, "option": "switch_state"}, blocking=True)
-    assert hass.states.get(e).state == "off"  # wieder waehlbar: "switch_state"
+    assert hass.states.get(e).state == "off"  # "switch_state" is selectable again
 
 
-async def test_led_unbekannter_wert(hass, plug):
+async def test_led_unknown_value(hass, plug):
     plug.led["AABBCC112233"] = 7
     await setup(hass, entry_for("AABBCC112233", "Plug 1"))
-    assert hass.states.get("select.plug_1_led").state == "unknown"  # Wert 07 unbekannt
+    assert hass.states.get("select.plug_1_led").state == "unknown"  # value 07 is unknown
     assert hass.states.get("select.plug_1_after_power_loss").state == "restore"

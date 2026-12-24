@@ -1,17 +1,17 @@
-"""Nachrichtenformat des SwitchBot Plug Mini (EU), Firmware 0.8, im eigenen MQTT-Modus.
+"""Message format of the SwitchBot Plug Mini (EU), firmware 0.8, in self-hosted MQTT mode.
 
-Ohne Abhaengigkeit von Home Assistant, damit es sich einzeln testen laesst.
-Aufbau am echten Plug erprobt (Firmware 0.8).
+No dependency on Home Assistant, so it can be tested on its own.
+Format verified on real plugs (firmware 0.8). See docs/PROTOCOL.md.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 import re
 
-# Nur diese Befehle duerfen gesendet werden: Schalten, Zustand, Messwerte.
-# Wiedereinschaltverhalten: 570f7010 + Wert + ff (zweiter Kanal unveraendert), ffff = nur lesen.
-# Wert 03 ist ein Sonderfall und absichtlich nicht erlaubt.
-# LED: 570f7002 + 01 (leuchtet, wenn eingeschaltet) oder 02 (bleibt dunkel), 570f7102 = nur lesen.
+# Only these commands may be sent: switch, state, measurements, settings.
+# Power-on behaviour: 570f7010 + value + ff (second channel unchanged), ffff = read only.
+# Value 03 is a special case and deliberately not allowed.
+# LED: 570f7002 + 01 (on while switched on) or 02 (always off), 570f7102 = read only.
 ALLOWED_COMMANDS = (
     r"570f70010[01]00", r"570f7181", r"570f710600[0-9a-f]{16}", r"570f7010(0[0-2]|ff)ff",
     r"570f70020[12]", r"570f7102",
@@ -21,19 +21,19 @@ CMD_STATE = "570f7181"
 CMD_POWER_ON_READ = "570f7010ffff"
 CMD_LED_READ = "570f7102"
 
-# Wert im Plug -> Option in Home Assistant (laut Code von Firmware 0.8, am Plug nicht erprobt)
+# Value in the plug -> option in Home Assistant (from the firmware 0.8 code, verified on real plugs)
 POWER_ON_MODES = {0: "on", 1: "off", 2: "restore"}
 
-# LED-Verhalten: Wert im Schreibbefehl -> Option in Home Assistant (vom Nutzer angegeben)
+# LED behaviour: value in the write command -> option in Home Assistant
 LED_MODES = {1: "switch_state", 2: "off"}
-# Beim Lesen meldet der Plug 01 = LED an, 00 = LED aus (am Plug gesehen: nach 570f700202 kommt 0100)
+# When read, the plug reports 01 = LED on, 00 = LED off (seen on a real plug: 0100 after 570f700202)
 LED_READ_VALUES = {1: "switch_state", 0: "off"}
 
 _REPLY = re.compile(r"BCD .{9} ([0-9a-f]{2})([0-9a-f]{12})((?:[0-9a-f]{2})+)", re.I)
 
 
 class ProtocolError(Exception):
-    """Antwort passt nicht zum erwarteten Aufbau."""
+    """Reply does not match the expected format."""
 
 
 def normalize_mac(mac: str) -> str:
@@ -51,7 +51,7 @@ def format_mac(mac: str) -> str:
 
 
 def build_message(mac: str, nr: int, command: str) -> str:
-    """Kopf, Laenge des Rests, laufende Nummer, MAC, Befehlslaenge, Befehl."""
+    """Header, length of the rest, sequence number, MAC, command length, command."""
     if not any(re.fullmatch(p, command) for p in ALLOWED_COMMANDS):
         raise PermissionError("command not allowed")
     rest = f"{nr & 0xff:02x}{normalize_mac(mac)}{len(command):02x}{command}"
@@ -59,7 +59,7 @@ def build_message(mac: str, nr: int, command: str) -> str:
 
 
 def parse_reply(text: str) -> tuple[int, str, bytes] | None:
-    """Gibt (Nummer, MAC, Antwortbytes) zurueck, oder None fuer fremde Meldungen."""
+    """Return (number, MAC, reply bytes), or None for unrelated messages."""
     m = _REPLY.fullmatch(text.strip("\0\r\n "))
     if not m:
         return None
@@ -71,7 +71,7 @@ def switch_command(on: bool) -> str:
 
 
 def measurement_command(now: int) -> str:
-    """Aktuelle Unixzeit und Tagesbeginn (Mitternacht UTC, so erprobt), je 4 Byte."""
+    """Current Unix time and start of day (midnight UTC, as tested), 4 bytes each."""
     return f"570f710600{now:08x}{now // 86400 * 86400:08x}"
 
 
@@ -116,7 +116,7 @@ def power_on_command(option: str) -> str:
 
 
 def parse_power_on(d: bytes) -> str | None:
-    """Option nach der 01, oder None fuer unbekannte Werte (z. B. den Sonderfall 03)."""
+    """Option after the 01, or None for unknown values (e.g. the special case 03)."""
     if len(d) < 2:
         raise ProtocolError("power on reply too short")
     return POWER_ON_MODES.get(d[1])
@@ -130,7 +130,7 @@ def led_command(option: str) -> str:
 
 
 def parse_led(d: bytes) -> str | None:
-    """Option nach der 01, None = unbekannt."""
+    """Option after the 01, None = unknown."""
     if len(d) < 2:
         raise ProtocolError("led reply too short")
     return LED_READ_VALUES.get(d[1])

@@ -1,4 +1,4 @@
-"""SwitchBot Plug Mini (EU) ueber den eigenen MQTT-Server, ohne SwitchBot-Cloud."""
+"""SwitchBot Plug Mini (EU) via a self-hosted MQTT broker, without the SwitchBot cloud."""
 from __future__ import annotations
 
 from homeassistant.components import mqtt

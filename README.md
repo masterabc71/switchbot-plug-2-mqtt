@@ -63,8 +63,7 @@ python3 -m venv .venv
 .venv/bin/python -m pytest -q -p no:sugar tests
 ```
 
-The tests run against a simulated plug behind a fake MQTT connection. Code comments are
-in German.
+The tests run against a simulated plug behind a fake MQTT connection.
 
 ## License
 

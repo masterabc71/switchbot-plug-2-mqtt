@@ -1,4 +1,4 @@
-"""Regelmaessige Abfrage des Plugs."""
+"""Periodic polling of the plug."""
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
@@ -15,15 +15,15 @@ from .protocol import PlugMeasurement, PlugState, ProtocolError
 
 _LOGGER = logging.getLogger(__name__)
 
-SETTINGS_RETRY = 600  # Sekunden bis zum naechsten Leseversuch, wenn eine Einstellung unbekannt bleibt
+SETTINGS_RETRY = 600  # seconds until the next read attempt while a setting is still unknown
 
 
 @dataclass(frozen=True)
 class PlugData:
     state: PlugState
     measurement: PlugMeasurement
-    power_on: str | None = None  # Wiedereinschaltverhalten, None = noch nicht gelesen oder unbekannt
-    led: str | None = None  # LED-Verhalten, ebenso
+    power_on: str | None = None  # power-on behaviour, None = not read yet or unknown
+    led: str | None = None  # LED behaviour, likewise
 
 
 type SwitchbotMqttConfigEntry = ConfigEntry[SwitchbotMqttCoordinator]
@@ -49,7 +49,7 @@ class SwitchbotMqttCoordinator(DataUpdateCoordinator[PlugData]):
             measurement = await self.client.async_get_measurement()
         except (PlugError, ProtocolError) as err:
             raise UpdateFailed(f"Plug {self.client.mac}: {err}") from err
-        # Die Einstellungen aendern sich nur ueber uns; sie werden nur gelesen, solange sie unbekannt sind.
+        # Settings only change through us, so they are read only while unknown.
         power_on = self.data.power_on if self.data else None
         led = self.data.led if self.data else None
         if (power_on is None or led is None) and time.monotonic() >= self._settings_next_try:
@@ -90,7 +90,7 @@ class SwitchbotMqttCoordinator(DataUpdateCoordinator[PlugData]):
             self.async_set_updated_data(replace(self.data, led=stored))
 
     async def _async_reread(self, **readers) -> None:
-        """Nach einem Fehler beim Schreiben den tatsaechlichen Wert anzeigen, damit jede Option waehlbar bleibt."""
+        """After a failed write, show the actual value so that every option stays selectable."""
         if self.data is None:
             return
         values = {}
