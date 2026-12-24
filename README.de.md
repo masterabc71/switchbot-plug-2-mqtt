@@ -25,7 +25,8 @@ Eine Home-Assistant-Integration für den **SwitchBot Plug Mini (EU)**, die über
 - SwitchBot Plug Mini (EU), Modell W7732300, **Firmware 0.8** (andere Versionen nicht erprobt)
 - Der Plug muss **schon mit dem eigenen MQTT-Server verbunden** sein. Das Umstellen
   von der SwitchBot-Cloud auf den eigenen Server läuft über Bluetooth und ist **nicht
-  Teil dieses Projekts**.
+  Teil dieses Projekts**. Anleitung und Windows-Programme dafür gibt es im Projekt
+  **[switchbot-plug-mini-mqtt](https://github.com/masterabc71/switchbot-plug-mini-mqtt/blob/main/README.de.md)**.
 
 ## Installation
 

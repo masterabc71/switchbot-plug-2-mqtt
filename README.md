@@ -25,7 +25,9 @@ through your **own MQTT broker**, without the SwitchBot cloud and without Blueto
 - SwitchBot Plug Mini (EU), model W7732300, **firmware 0.8** (other versions untested)
 - The plug must **already be connected to your own MQTT broker**. Switching the plug
   from the SwitchBot cloud to your own broker is done over Bluetooth and is **not part
-  of this repository**.
+  of this repository**. The separate project
+  **[switchbot-plug-mini-mqtt](https://github.com/masterabc71/switchbot-plug-mini-mqtt)**
+  provides instructions and Windows programs for this.
 
 ## Installation
 
