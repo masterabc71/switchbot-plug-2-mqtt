@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant, callback
 from .const import (
     REQUEST_ATTEMPTS,
     REQUEST_TIMEOUT,
+    SUBSCRIBE_TIMEOUT,
     SWITCH_CONFIRM_TIMEOUT,
     TOPIC_COMMAND,
     TOPIC_REPLY,
@@ -59,11 +60,29 @@ class PlugClient:
         self._waiting: dict[int, asyncio.Future[bytes]] = {}
         self._lock = asyncio.Lock()
         self._unsubscribe: list[Callable[[], None]] = []
+        self._subscribed = asyncio.Event()
 
     async def async_start(self) -> None:
         self._unsubscribe.append(
             await mqtt.async_subscribe(self._hass, self._topic_reply, self._message_received, qos=0, encoding=None)
         )
+        self._unsubscribe.append(
+            mqtt.async_on_subscribe_done(self._hass, self._topic_reply, 0, self._subscribed.set)
+        )
+
+    async def _async_wait_subscribed(self) -> None:
+        """Wait until the broker confirmed the subscription.
+
+        Home Assistant sends subscriptions with a delay. A request sent before that
+        loses its reply and costs a full REQUEST_TIMEOUT.
+        """
+        if self._subscribed.is_set():
+            return
+        try:
+            async with asyncio.timeout(SUBSCRIBE_TIMEOUT):
+                await self._subscribed.wait()
+        except TimeoutError:
+            _LOGGER.debug("Subscription to %s not confirmed, trying anyway", self._topic_reply)
 
     @callback
     def async_stop(self) -> None:
@@ -109,6 +128,7 @@ class PlugClient:
 
     async def async_request(self, command: str) -> bytes:
         async with self._lock:
+            await self._async_wait_subscribed()
             for attempt in range(1, REQUEST_ATTEMPTS + 1):
                 try:
                     return await self._request_once(command)

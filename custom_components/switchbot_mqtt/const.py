@@ -13,6 +13,7 @@ MAX_SCAN_INTERVAL = 3600
 
 REQUEST_TIMEOUT = 8  # seconds to wait for the plug's reply
 REQUEST_ATTEMPTS = 2
+SUBSCRIBE_TIMEOUT = 10  # seconds to wait for the broker to confirm the reply subscription
 SWITCH_CONFIRM_TIMEOUT = 5  # seconds until the new switch state must be confirmed
 
 TOPIC_COMMAND = "switchlink/{device_id}/app_to_link"

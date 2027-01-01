@@ -28,6 +28,8 @@ class FakePlug:
         self.power_on_silent = False
         self.led = {}  # MAC -> LED value, default 01
         self.ignores_led = False
+        self.subscribe_delay = 0  # seconds until the broker confirms a subscription
+        self.subscribed = set()
 
     @property
     def is_on(self):
@@ -36,7 +38,17 @@ class FakePlug:
     async def subscribe(self, hass, topic, cb, qos=0, encoding="utf-8"):
         assert encoding is None
         self.callbacks[topic] = cb
-        return lambda: self.callbacks.pop(topic, None)
+
+        def unsubscribe():
+            self.callbacks.pop(topic, None)
+            self.subscribed.discard(topic)
+        return unsubscribe
+
+    def on_subscribe_done(self, hass, topic, qos, done):
+        def confirm():
+            self.subscribed.add(topic)
+            done()
+        return hass.loop.call_later(self.subscribe_delay, confirm).cancel
 
     async def publish(self, hass, topic, payload, qos=0, retain=False):
         assert not retain and qos == 0
@@ -72,6 +84,8 @@ class FakePlug:
         # first an unrelated reply (other number), then the real one
         other = f"{(int(nr, 16) + 7) & 0xff:02x}"
         reply_topic = topic.replace("app_to_link", "link_to_app")
+        if reply_topic not in self.subscribed:
+            return  # like a real broker: nobody is listening yet, the reply is lost
         for n in (other, nr):
             text = f"BCD FF0100{0:03x} {n}{mac}{d.hex()}\0".encode()
             self.hass.loop.call_soon(self.callbacks[reply_topic], SimpleNamespace(topic=reply_topic, payload=text))
@@ -84,5 +98,6 @@ def plug(hass):
         return True
     with patch("homeassistant.components.mqtt.async_subscribe", fake.subscribe), \
          patch("homeassistant.components.mqtt.async_publish", fake.publish), \
+         patch("homeassistant.components.mqtt.async_on_subscribe_done", fake.on_subscribe_done), \
          patch("homeassistant.components.mqtt.async_wait_for_mqtt_client", wait):
         yield fake

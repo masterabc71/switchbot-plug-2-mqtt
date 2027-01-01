@@ -16,7 +16,6 @@ class SwitchbotMqttEntity(CoordinatorEntity[SwitchbotMqttCoordinator]):
         super().__init__(coordinator)
         mac = coordinator.client.mac
         self._attr_unique_id = f"{mac}_{key}"
-        firmware = coordinator.data.state.firmware if coordinator.data else None
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, mac)},
             connections={(CONNECTION_BLUETOOTH, format_mac(mac))},
@@ -24,5 +23,8 @@ class SwitchbotMqttEntity(CoordinatorEntity[SwitchbotMqttCoordinator]):
             model="Plug Mini (EU)",
             model_id="W7732300",
             name=coordinator.config_entry.title,
-            sw_version=f"{firmware:.1f}" if firmware is not None else None,
         )
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.data is not None

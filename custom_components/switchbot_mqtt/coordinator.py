@@ -7,6 +7,7 @@ import time
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .client import PlugClient, PlugError
@@ -42,6 +43,7 @@ class SwitchbotMqttCoordinator(DataUpdateCoordinator[PlugData]):
         )
         self.client = client
         self._settings_next_try = 0.0
+        self._firmware: float | None = None
 
     async def _async_update_data(self) -> PlugData:
         try:
@@ -49,6 +51,7 @@ class SwitchbotMqttCoordinator(DataUpdateCoordinator[PlugData]):
             measurement = await self.client.async_get_measurement()
         except (PlugError, ProtocolError) as err:
             raise UpdateFailed(f"Plug {self.client.mac}: {err}") from err
+        self._update_firmware(state.firmware)
         # Settings only change through us, so they are read only while unknown.
         power_on = self.data.power_on if self.data else None
         led = self.data.led if self.data else None
@@ -63,6 +66,15 @@ class SwitchbotMqttCoordinator(DataUpdateCoordinator[PlugData]):
             if power_on is None or led is None:
                 self._settings_next_try = time.monotonic() + SETTINGS_RETRY
         return PlugData(state=state, measurement=measurement, power_on=power_on, led=led)
+
+    def _update_firmware(self, firmware: float | None) -> None:
+        """The device is created before the plug answers, so its version is added here."""
+        if firmware is None or firmware == self._firmware:
+            return
+        registry = dr.async_get(self.hass)
+        for device in dr.async_entries_for_config_entry(registry, self.config_entry.entry_id):
+            registry.async_update_device(device.id, sw_version=f"{firmware:.1f}")
+            self._firmware = firmware
 
     async def async_switch(self, on: bool) -> None:
         state = await self.client.async_switch(on)

@@ -1,4 +1,5 @@
 from datetime import timedelta
+import time
 
 import pytest
 
@@ -26,7 +27,7 @@ def entry_for(mac, title):
 async def setup(hass, entry):
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     return entry
 
 
@@ -88,7 +89,7 @@ async def test_discovered_and_named(hass, plug):
     assert r2["type"] is FlowResultType.ABORT and r2["reason"] == "already_in_progress"
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"name": "Waschmaschine"})
     assert r["type"] is FlowResultType.CREATE_ENTRY and r["title"] == "Waschmaschine"
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.states.get("switch.waschmaschine").state == STATE_OFF
     assert not any("570f7001" in p for _, p in plug.published)  # not switched during setup
     # already set up -> new messages are ignored
@@ -117,7 +118,7 @@ async def test_pick_from_discovered(hass, plug):
     assert r["step_id"] == "confirm"
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"name": "Plug Keller"})
     assert r["type"] is FlowResultType.CREATE_ENTRY and r["data"]["mac"] == "AA:BB:CC:44:55:66"
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     # the discovery flow for MAC2 is gone, the one for plug 1 remains
     pending = {f["context"]["unique_id"] for f in hass.config_entries.flow.async_progress_by_handler(DOMAIN)}
     assert pending == {"AABBCC112233"}
@@ -149,7 +150,7 @@ async def test_rename(hass, plug):
     r = await entry.start_reconfigure_flow(hass)
     r = await hass.config_entries.flow.async_configure(r["flow_id"], {"name": "Coffee machine", "device_id": "AABBCC112233"})
     assert r["reason"] == "reconfigure_successful"
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.title == "Coffee machine"
     dev = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, "AABBCC112233"), entry.entry_id)
     assert dev.name == "Coffee machine"
@@ -158,14 +159,14 @@ async def test_rename(hass, plug):
 async def test_disable_and_remove(hass, plug):
     entry = await setup(hass, entry_for("AABBCC112233", "Plug 1"))
     await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.state is ConfigEntryState.NOT_LOADED and plug.callbacks == {}
     await hass.config_entries.async_set_disabled_by(entry.entry_id, None)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.state is ConfigEntryState.LOADED
     assert hass.states.get("switch.plug_1").state == STATE_OFF
     await hass.config_entries.async_remove(entry.entry_id)
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert plug.callbacks == {}
     assert not er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     assert not dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
@@ -192,7 +193,7 @@ async def test_options(hass, plug):
     r = await hass.config_entries.options.async_init(entry.entry_id)
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"scan_interval": 60})
     assert r["type"] is FlowResultType.CREATE_ENTRY
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert entry.runtime_data.update_interval == timedelta(seconds=60)
 
 
@@ -242,3 +243,32 @@ async def test_led_unknown_value(hass, plug):
     await setup(hass, entry_for("AABBCC112233", "Plug 1"))
     assert hass.states.get("select.plug_1_led").state == "unknown"  # value 07 is unknown
     assert hass.states.get("select.plug_1_after_power_loss").state == "restore"
+
+
+async def test_start_waits_for_subscription(hass, plug):
+    """The first request is sent only once replies can arrive, so nothing is lost or repeated."""
+    plug.subscribe_delay = 0.3
+    start = time.monotonic()
+    entry = await setup(hass, entry_for("AABBCC112233", "Plug 1"))
+    assert time.monotonic() - start < 3  # not a full REQUEST_TIMEOUT
+    assert hass.states.get("sensor.plug_1_power").state == "57.5"
+    assert sum("570f7181" in p for _, p in plug.published) == 1
+    dev, = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert dev.sw_version == "0.8"
+
+
+async def test_unplugged_plug_does_not_block_start(hass, plug):
+    plug.silent = True
+    entry = entry_for("AABBCC112233", "Plug 1")
+    entry.add_to_hass(hass)
+    start = time.monotonic()
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert time.monotonic() - start < 2
+    assert entry.state is ConfigEntryState.LOADED
+    assert hass.states.get("switch.plug_1").state == STATE_UNAVAILABLE
+    # plugged in again -> values arrive with the next poll
+    plug.silent = False
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.states.get("sensor.plug_1_power").state == "57.5"
